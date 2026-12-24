@@ -46,8 +46,8 @@ export default function Comment({ postId, commentsCount }: CommentProps) {
     queryFn: getAllComments,
   });
 
-  const commentsList: Comment[] = data?.data.data.comments;
-
+  const commentsList: Comment[] = data?.data?.data?.comments ?? [];
+  
   function handleAddComment() {
     const formData = new FormData();
     formData.append("content", CommentContent.current?.value ?? "");
@@ -222,8 +222,11 @@ export default function Comment({ postId, commentsCount }: CommentProps) {
           <div className="mt-3 flex items-start gap-2">
             <img
               className="h-9 w-9 rounded-full object-cover"
-              src={user.photo}
-              alt={user.name}
+              src={
+                user?.photo ||
+                "https://api.dicebear.com/9.x/avataaars/svg?seed=Hayam"
+              }
+              alt={user?.name || "User"}
             />
             <div className="w-full rounded-2xl border border-slate-200 bg-[#f0f2f5] px-2.5 py-1.5 focus-within:border-[#c7dafc] focus-within:bg-white">
               <textarea
