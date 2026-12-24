@@ -3,10 +3,12 @@ import { AuthContext } from "../Context/AuthContext";
 import { Navigate } from "react-router";
 
 export function ProtectedRouting({ children }: { children: ReactNode }) {
-  const { token } = useContext(AuthContext);
+  const auth = useContext(AuthContext);
+  const token = auth?.token;
+
   if (token) {
-    return children;
-  } else {
-    return <Navigate to={"/auth/login"} />;
+    return <>{children}</>;
   }
+
+  return <Navigate to="/auth" replace />;
 }
