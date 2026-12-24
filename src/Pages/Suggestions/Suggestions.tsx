@@ -1,13 +1,15 @@
 import { LuArrowLeft, LuUsers, LuSearch } from "react-icons/lu";
 import { Link } from "react-router";
-import SuggestionCard, { type SuggestedUser } from "../../Components/SuggestionCard/SuggestionCard";
+import SuggestionCard, {
+  type SuggestedUser,
+} from "../../Components/SuggestionCard/SuggestionCard";
 import { AuthContext } from "../../Context/AuthContext";
 import { useContext, useEffect, useState } from "react";
-import axios from "axios";
-
+import axios, { isAxiosError } from "axios";
 
 export default function Suggestions() {
-  const { token } = useContext(AuthContext);
+  const auth = useContext(AuthContext);
+  const token = auth?.token ?? null;
 
   const [users, setUsers] = useState<SuggestedUser[]>([]);
   const [page, setPage] = useState<number>(1);
@@ -17,14 +19,25 @@ export default function Suggestions() {
   const [followingIds, setFollowingIds] = useState<string[]>([]);
 
   useEffect(() => {
+    if (!token) {
+      setUsers([]);
+      setNumberOfPages(0);
+      setLoadingMore(false);
+      return;
+    }
+
+    let cancelled = false;
+
     async function getSuggestions() {
       try {
         const { data } = await axios.get(
           `https://route-posts.routemisr.com/users/suggestions?limit=20&page=${page}`,
           {
-            headers: { token },
+            headers: { token: token ?? "" },
           },
         );
+
+        if (cancelled) return;
 
         const suggestions = data?.data?.suggestions ?? [];
         const pagination = data?.meta?.pagination;
@@ -34,16 +47,28 @@ export default function Suggestions() {
         );
         setNumberOfPages(pagination?.numberOfPages ?? 0);
       } catch (err) {
+        if (cancelled) return;
+        if (isAxiosError(err) && err.response?.status === 401) {
+          auth?.removeToken?.();
+        }
         console.error("Failed to get suggestions:", err);
       } finally {
-        setLoadingMore(false);
+        if (!cancelled) {
+          setLoadingMore(false);
+        }
       }
     }
 
     getSuggestions();
-  }, [page, token]);
+
+    return () => {
+      cancelled = true;
+    };
+  }, [page, token, auth]);
 
   async function handleFollow(userId: string) {
+    if (!token) return;
+
     setFollowingIds((currentIds) => [...currentIds, userId]);
     try {
       await axios.put(
@@ -57,6 +82,9 @@ export default function Suggestions() {
         currentUsers.filter((user) => user._id !== userId),
       );
     } catch (err) {
+      if (isAxiosError(err) && err.response?.status === 401) {
+        auth?.removeToken?.();
+      }
       console.error("Failed to follow user:", err);
     } finally {
       setFollowingIds((currentIds) => currentIds.filter((id) => id !== userId));
@@ -79,6 +107,7 @@ export default function Suggestions() {
     setLoadingMore(true);
     setPage((previousPage) => previousPage + 1);
   }
+
   return (
     <div className="min-h-screen bg-[#f0f2f5]">
       <div className="mx-auto max-w-7xl px-3 py-3.5">
