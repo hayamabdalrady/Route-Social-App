@@ -1,7 +1,4 @@
-import {
-  LuUsers,
-  LuSearch,
-} from "react-icons/lu";
+import { LuUsers, LuSearch } from "react-icons/lu";
 import { Link } from "react-router";
 import LeftSidebar from "../../Components/LeftSidebar/LeftSidebar";
 import RightSidebar from "../../Components/RightSidebar/RightSidebar";
@@ -9,13 +6,14 @@ import Posts from "../../Components/Posts/Posts";
 import SuggestionCard, {
   type SuggestedUser,
 } from "../../Components/SuggestionCard/SuggestionCard";
-import axios from "axios";
+import axios, { isAxiosError } from "axios";
 import { useContext, useEffect, useState } from "react";
 import { AuthContext } from "../../Context/AuthContext";
 import CreatePost from "../../Components/CreatePost/CreatePost";
 
 export default function Feed() {
-  const { token } = useContext(AuthContext);
+  const auth = useContext(AuthContext);
+  const token = auth?.token ?? null;
 
   const [suggestions, setSuggestions] = useState<SuggestedUser[]>([]);
   const [followingIds, setFollowingIds] = useState<string[]>([]);
@@ -26,25 +24,43 @@ export default function Feed() {
   const [activeTab, setActiveTab] = useState("feed");
 
   useEffect(() => {
+    if (!token) {
+      setSuggestions([]);
+      return;
+    }
+
+    let cancelled = false;
+
     async function getFeedSuggestions() {
       try {
         const { data } = await axios.get(
           "https://route-posts.routemisr.com/users/suggestions?limit=5",
           {
-            headers: { token },
+            headers: { token: token ?? "" },
           },
         );
 
+        if (cancelled) return;
         setSuggestions(data?.data?.suggestions ?? []);
       } catch (err) {
+        if (cancelled) return;
+        if (isAxiosError(err) && err.response?.status === 401) {
+          auth?.removeToken?.();
+        }
         console.error("Failed to get suggestions:", err);
       }
     }
 
     getFeedSuggestions();
-  }, [token]);
+
+    return () => {
+      cancelled = true;
+    };
+  }, [token, auth]);
 
   async function handleFollow(userId: string) {
+    if (!token) return;
+
     setFollowingIds((currentIds) => [...currentIds, userId]);
     try {
       await axios.put(
@@ -58,11 +74,15 @@ export default function Feed() {
         currentSuggestions.filter((user) => user._id !== userId),
       );
     } catch (err) {
+      if (isAxiosError(err) && err.response?.status === 401) {
+        auth?.removeToken?.();
+      }
       console.error("Failed to follow user:", err);
     } finally {
       setFollowingIds((currentIds) => currentIds.filter((id) => id !== userId));
     }
   }
+
   const filteredSuggestions = suggestions.filter((user) => {
     const searchTerm = suggestionSearch.trim().toLowerCase();
     if (!searchTerm) return true;
@@ -72,6 +92,7 @@ export default function Feed() {
       user.username?.toLowerCase().includes(searchTerm)
     );
   });
+
   return (
     <div className="min-h-screen bg-[#f0f2f5]">
       <div className="mx-auto max-w-7xl px-3 py-3.5">
@@ -79,7 +100,7 @@ export default function Feed() {
           {/* Left Sidebar */}
           <LeftSidebar activeTab={activeTab} setActiveTab={setActiveTab} />
 
-          {/*Main */}
+          {/* Main */}
           <section>
             <div className="space-y-3 xl:hidden">
               <button
@@ -146,7 +167,7 @@ export default function Feed() {
               )}
             </div>
 
-            <CreatePost/>
+            <CreatePost />
 
             <Posts activeTab={activeTab} />
           </section>
